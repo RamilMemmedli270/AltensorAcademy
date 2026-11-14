@@ -1,4 +1,12 @@
-const BACKEND_BASE_URL = "http://localhost:5150";
+const isLocalDev =
+    window.location.protocol === "file:" ||
+    window.location.hostname === "localhost" ||
+    window.location.hostname === "127.0.0.1" ||
+    window.location.hostname === "";
+
+const BACKEND_BASE_URL = isLocalDev
+    ? "http://localhost:5150"
+    : `${window.location.protocol === "http:" ? "http:" : "https:"}//api-altensoracademy.com`;
 const API_BASE_URL = `${BACKEND_BASE_URL}/api`;
 
 function getToken() {
