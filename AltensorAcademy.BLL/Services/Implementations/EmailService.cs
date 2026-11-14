@@ -119,6 +119,7 @@ namespace AltensorAcademy.BLL.Services.Implementations
                 using var client = new SmtpClient(host, port)
                 {
                     EnableSsl = enableSsl,
+                    UseDefaultCredentials = false,
                     Credentials = new NetworkCredential(fromEmail, password),
                     Timeout = 15000
                 };
