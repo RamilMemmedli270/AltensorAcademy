@@ -1,0 +1,24 @@
+# .NET / Visual Studio
+bin/
+obj/
+.vs/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+publish/
+out/
+
+# Rider / VS Code
+.idea/
+.vscode/
+
+# OS / Temp
+.DS_Store
+Thumbs.db
+*.log
+*.tmp
+
+# Uploaded runtime files (keep folder structure if needed)
+AltensorAcademy.WebApi/wwwroot/uploads/*
+!AltensorAcademy.WebApi/wwwroot/uploads/.gitkeep
