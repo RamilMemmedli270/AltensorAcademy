@@ -43,12 +43,31 @@ namespace AltensorAcademy.BLL.DTOs
     {
         public bool Succeeded { get; set; }
         public string Message { get; set; } = string.Empty;
+        public bool RequiresEmailVerification { get; set; }
         public string? Token { get; set; }
         public string? UserId { get; set; }
         public string? FullName { get; set; }
         public string? Email { get; set; }
         public string? PhoneNumber { get; set; }
         public string? Role { get; set; }
+    }
+
+    public class VerifyEmailDto
+    {
+        [Required(ErrorMessage = "E-poçt tələb olunur.")]
+        [EmailAddress(ErrorMessage = "Düzgün e-poçt ünvanı daxil edin.")]
+        public string Email { get; set; } = string.Empty;
+
+        [Required(ErrorMessage = "Təsdiq kodu tələb olunur.")]
+        [StringLength(6, MinimumLength = 6, ErrorMessage = "Təsdiq kodu 6 rəqəmdən ibarət olmalıdır.")]
+        public string Code { get; set; } = string.Empty;
+    }
+
+    public class ResendVerificationDto
+    {
+        [Required(ErrorMessage = "E-poçt tələb olunur.")]
+        [EmailAddress(ErrorMessage = "Düzgün e-poçt ünvanı daxil edin.")]
+        public string Email { get; set; } = string.Empty;
     }
 
     public class ForgotPasswordDto

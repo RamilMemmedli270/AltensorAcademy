@@ -56,12 +56,31 @@ namespace AltensorAcademy.BLL.Services.Implementations
             await SendEmailAsync(toEmail, subject, body, cancellationToken);
         }
 
+        public async Task SendEmailVerificationCodeAsync(string toEmail, string fullName, string code, CancellationToken cancellationToken = default)
+        {
+            var subject = "Altensor Academy — E-poçt Təsdiq Kodu";
+            var body = BuildCodeEmailHtml(
+                fullName,
+                "Qeydiyyatınızı tamamlamaq və hesabınızı aktivləşdirmək üçün aşağıdakı 6 rəqəmli təsdiq kodunu daxil edin:",
+                code);
+            await SendEmailAsync(toEmail, subject, body, cancellationToken);
+        }
+
         public async Task SendPasswordResetCodeAsync(string toEmail, string fullName, string code, CancellationToken cancellationToken = default)
+        {
+            var subject = "Altensor Academy — Şifrə Yeniləmə Kodu";
+            var body = BuildCodeEmailHtml(
+                fullName,
+                "Şifrənizi yeniləmək üçün aşağıdakı 6 rəqəmli təsdiq kodunu daxil edin:",
+                code);
+            await SendEmailAsync(toEmail, subject, body, cancellationToken);
+        }
+
+        private static string BuildCodeEmailHtml(string fullName, string introText, string code)
         {
             var safeName = WebUtility.HtmlEncode(string.IsNullOrWhiteSpace(fullName) ? "İstifadəçi" : fullName);
             var safeCode = WebUtility.HtmlEncode(code);
-            var subject = "Altensor Academy — Şifrə Yeniləmə Kodu";
-            var body = $@"
+            return $@"
 <!DOCTYPE html>
 <html>
 <body style=""margin:0; padding:24px; background:#F1F5F9; font-family:Arial, sans-serif; color:#0F172A;"">
@@ -72,7 +91,7 @@ namespace AltensorAcademy.BLL.Services.Implementations
     <div style=""padding:28px;"">
       <h3 style=""margin:0 0 12px; font-size:19px; color:#0F172A;"">Salam, {safeName}!</h3>
       <p style=""margin:0 0 18px; font-size:15px; line-height:1.65; color:#334155;"">
-        Şifrənizi yeniləmək üçün aşağıdakı 6 rəqəmli təsdiq kodunu daxil edin:
+        {WebUtility.HtmlEncode(introText)}
       </p>
       <div style=""background:#EEF2FF; border:1px dashed #5D5FEF; border-radius:12px; padding:18px; text-align:center; margin:20px 0;"">
         <span style=""font-size:32px; font-weight:800; letter-spacing:8px; color:#4338CA;"">{safeCode}</span>
@@ -84,8 +103,6 @@ namespace AltensorAcademy.BLL.Services.Implementations
   </div>
 </body>
 </html>";
-
-            await SendEmailAsync(toEmail, subject, body, cancellationToken);
         }
 
         private async Task SendEmailAsync(string toEmail, string subject, string htmlBody, CancellationToken cancellationToken)

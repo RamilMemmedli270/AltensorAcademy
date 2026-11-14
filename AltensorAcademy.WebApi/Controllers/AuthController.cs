@@ -37,7 +37,7 @@ namespace AltensorAcademy.WebApi.Controllers
 
         [EnableRateLimiting("AuthPolicy")]
         [HttpPost("register")]
-        public async Task<IActionResult> Register([FromBody] RegisterDto dto)
+        public async Task<IActionResult> Register([FromBody] RegisterDto dto, CancellationToken cancellationToken)
         {
             if (!ModelState.IsValid)
                 return BadRequest(new AuthResponseDto { Succeeded = false, Message = "Məlumatları düzgün daxil edin." });
@@ -61,6 +61,7 @@ namespace AltensorAcademy.WebApi.Controllers
                 Email = cleanEmail,
                 UserName = cleanEmail,
                 PhoneNumber = cleanPhone,
+                EmailConfirmed = false,
                 CreatedAt = DateTime.UtcNow
             };
 
@@ -72,27 +73,20 @@ namespace AltensorAcademy.WebApi.Controllers
             }
 
             await _userManager.AddToRoleAsync(user, "User");
-
-            await _emailService.SendWelcomeEmailAsync(user.Email!, $"{user.FirstName} {user.LastName}".Trim());
-
-            var token = GenerateJwtToken(user, "User");
+            await IssueAndSendEmailVerificationCodeAsync(user, cancellationToken);
 
             return Ok(new AuthResponseDto
             {
                 Succeeded = true,
-                Message = "Qeydiyyat uğurla tamamlandı!",
-                Token = token,
-                UserId = user.Id,
-                FullName = $"{user.FirstName} {user.LastName}".Trim(),
-                Email = user.Email,
-                PhoneNumber = user.PhoneNumber,
-                Role = "User"
+                RequiresEmailVerification = true,
+                Message = "Qeydiyyat tamamlandı! E-poçt ünvanınıza göndərilən 6 rəqəmli təsdiq kodunu daxil edin.",
+                Email = user.Email
             });
         }
 
         [EnableRateLimiting("AuthPolicy")]
         [HttpPost("login")]
-        public async Task<IActionResult> Login([FromBody] LoginDto dto)
+        public async Task<IActionResult> Login([FromBody] LoginDto dto, CancellationToken cancellationToken)
         {
             if (!ModelState.IsValid)
                 return BadRequest(new AuthResponseDto { Succeeded = false, Message = "E-poçt və şifrəni daxil edin." });
@@ -114,6 +108,18 @@ namespace AltensorAcademy.WebApi.Controllers
             if (!result.Succeeded)
                 return Unauthorized(new AuthResponseDto { Succeeded = false, Message = "E-poçt və ya şifrə yanlışdır." });
 
+            if (!user.EmailConfirmed)
+            {
+                await IssueAndSendEmailVerificationCodeAsync(user, cancellationToken);
+                return StatusCode(403, new AuthResponseDto
+                {
+                    Succeeded = false,
+                    RequiresEmailVerification = true,
+                    Email = user.Email,
+                    Message = "E-poçt ünvanınız hələ təsdiqlənməyib. E-poçtunuza göndərilən 6 rəqəmli təsdiq kodunu daxil edin."
+                });
+            }
+
             var roles = await _userManager.GetRolesAsync(user);
             var primaryRole = roles.Contains("Admin") ? "Admin" : "User";
             var token = GenerateJwtToken(user, primaryRole);
@@ -128,6 +134,81 @@ namespace AltensorAcademy.WebApi.Controllers
                 Email = user.Email,
                 PhoneNumber = user.PhoneNumber,
                 Role = primaryRole
+            });
+        }
+
+        [EnableRateLimiting("AuthPolicy")]
+        [HttpPost("verify-email")]
+        public async Task<IActionResult> VerifyEmail([FromBody] VerifyEmailDto dto, CancellationToken cancellationToken)
+        {
+            if (!ModelState.IsValid)
+                return BadRequest(new AuthResponseDto { Succeeded = false, Message = "E-poçt və 6 rəqəmli kodu düzgün daxil edin." });
+
+            var cleanEmail = dto.Email.Trim().ToLowerInvariant();
+            var user = await _userManager.FindByEmailAsync(cleanEmail);
+            if (user == null)
+                return BadRequest(new AuthResponseDto { Succeeded = false, Message = "Təsdiq kodu yanlışdır və ya müddəti bitib." });
+
+            if (user.EmailConfirmed)
+                return BadRequest(new AuthResponseDto { Succeeded = false, Message = "Bu e-poçt ünvanı artıq təsdiqlənib. Daxil ola bilərsiniz." });
+
+            var codeBytes = Encoding.UTF8.GetBytes(dto.Code.Trim());
+            var storedBytes = string.IsNullOrEmpty(user.EmailVerificationCode)
+                ? Array.Empty<byte>()
+                : Encoding.UTF8.GetBytes(user.EmailVerificationCode);
+
+            if (storedBytes.Length == 0 ||
+                storedBytes.Length != codeBytes.Length ||
+                user.EmailVerificationCodeExpiresAt == null ||
+                user.EmailVerificationCodeExpiresAt < DateTime.UtcNow ||
+                !CryptographicOperations.FixedTimeEquals(storedBytes, codeBytes))
+            {
+                return BadRequest(new AuthResponseDto { Succeeded = false, Message = "Təsdiq kodu yanlışdır və ya müddəti bitib." });
+            }
+
+            user.EmailConfirmed = true;
+            user.EmailVerificationCode = null;
+            user.EmailVerificationCodeExpiresAt = null;
+            await _userManager.UpdateAsync(user);
+
+            var fullName = $"{user.FirstName} {user.LastName}".Trim();
+            await _emailService.SendWelcomeEmailAsync(user.Email!, fullName, cancellationToken);
+
+            var roles = await _userManager.GetRolesAsync(user);
+            var primaryRole = roles.Contains("Admin") ? "Admin" : "User";
+            var token = GenerateJwtToken(user, primaryRole);
+
+            return Ok(new AuthResponseDto
+            {
+                Succeeded = true,
+                Message = "E-poçt ünvanınız uğurla təsdiqləndi! Sistemə daxil olursunuz...",
+                Token = token,
+                UserId = user.Id,
+                FullName = fullName,
+                Email = user.Email,
+                PhoneNumber = user.PhoneNumber,
+                Role = primaryRole
+            });
+        }
+
+        [EnableRateLimiting("AuthPolicy")]
+        [HttpPost("resend-verification")]
+        public async Task<IActionResult> ResendVerification([FromBody] ResendVerificationDto dto, CancellationToken cancellationToken)
+        {
+            if (!ModelState.IsValid)
+                return BadRequest(new { succeeded = false, message = "Düzgün e-poçt ünvanı daxil edin." });
+
+            var cleanEmail = dto.Email.Trim().ToLowerInvariant();
+            var user = await _userManager.FindByEmailAsync(cleanEmail);
+            if (user != null && !user.EmailConfirmed)
+            {
+                await IssueAndSendEmailVerificationCodeAsync(user, cancellationToken);
+            }
+
+            return Ok(new
+            {
+                succeeded = true,
+                message = "Əgər bu e-poçt ünvanı təsdiqlənməyibsə, yeni 6 rəqəmli təsdiq kodu göndərildi."
             });
         }
 
@@ -221,6 +302,20 @@ namespace AltensorAcademy.WebApi.Controllers
             await _userManager.UpdateAsync(user);
 
             return Ok(new { succeeded = true, message = "Şifrəniz uğurla yeniləndi! İndi yeni şifrə ilə daxil ola bilərsiniz." });
+        }
+
+        private async Task IssueAndSendEmailVerificationCodeAsync(AppUser user, CancellationToken cancellationToken)
+        {
+            var code = RandomNumberGenerator.GetInt32(100000, 1000000).ToString();
+            user.EmailVerificationCode = code;
+            user.EmailVerificationCodeExpiresAt = DateTime.UtcNow.AddMinutes(15);
+            await _userManager.UpdateAsync(user);
+
+            await _emailService.SendEmailVerificationCodeAsync(
+                user.Email!,
+                $"{user.FirstName} {user.LastName}".Trim(),
+                code,
+                cancellationToken);
         }
 
         private static string SanitizeInput(string? input)
