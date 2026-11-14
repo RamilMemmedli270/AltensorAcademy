@@ -22,6 +22,7 @@ namespace AltensorAcademy.DAL.Data
             {
                 entity.Property(u => u.FirstName).IsRequired().HasMaxLength(100);
                 entity.Property(u => u.LastName).IsRequired().HasMaxLength(100);
+                entity.Property(u => u.PasswordResetCode).HasMaxLength(10);
             });
 
             builder.Entity<Course>(entity =>

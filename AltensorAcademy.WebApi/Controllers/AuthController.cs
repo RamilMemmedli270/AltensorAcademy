@@ -1,4 +1,5 @@
 using AltensorAcademy.BLL.DTOs;
+using AltensorAcademy.BLL.Services.Interfaces;
 using AltensorAcademy.DAL.Entities;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
@@ -7,6 +8,7 @@ using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.IdentityModel.Tokens;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
 
@@ -19,15 +21,18 @@ namespace AltensorAcademy.WebApi.Controllers
         private readonly UserManager<AppUser> _userManager;
         private readonly SignInManager<AppUser> _signInManager;
         private readonly IConfiguration _configuration;
+        private readonly IEmailService _emailService;
 
         public AuthController(
             UserManager<AppUser> userManager,
             SignInManager<AppUser> signInManager,
-            IConfiguration configuration)
+            IConfiguration configuration,
+            IEmailService emailService)
         {
             _userManager = userManager;
             _signInManager = signInManager;
             _configuration = configuration;
+            _emailService = emailService;
         }
 
         [EnableRateLimiting("AuthPolicy")]
@@ -67,6 +72,8 @@ namespace AltensorAcademy.WebApi.Controllers
             }
 
             await _userManager.AddToRoleAsync(user, "User");
+
+            await _emailService.SendWelcomeEmailAsync(user.Email!, $"{user.FirstName} {user.LastName}".Trim());
 
             var token = GenerateJwtToken(user, "User");
 
@@ -149,6 +156,71 @@ namespace AltensorAcademy.WebApi.Controllers
                 phoneNumber = user.PhoneNumber,
                 role = primaryRole
             });
+        }
+
+        [EnableRateLimiting("AuthPolicy")]
+        [HttpPost("forgot-password")]
+        public async Task<IActionResult> ForgotPassword([FromBody] ForgotPasswordDto dto, CancellationToken cancellationToken)
+        {
+            if (!ModelState.IsValid)
+                return BadRequest(new { succeeded = false, message = "Düzgün e-poçt ünvanı daxil edin." });
+
+            var cleanEmail = dto.Email.Trim().ToLowerInvariant();
+            var user = await _userManager.FindByEmailAsync(cleanEmail);
+            if (user != null)
+            {
+                var code = RandomNumberGenerator.GetInt32(100000, 1000000).ToString();
+                user.PasswordResetCode = code;
+                user.PasswordResetCodeExpiresAt = DateTime.UtcNow.AddMinutes(15);
+                await _userManager.UpdateAsync(user);
+
+                await _emailService.SendPasswordResetCodeAsync(
+                    user.Email!,
+                    $"{user.FirstName} {user.LastName}".Trim(),
+                    code,
+                    cancellationToken);
+            }
+
+            return Ok(new
+            {
+                succeeded = true,
+                message = "Əgər bu e-poçt ünvanı sistemimizdə mövcuddursa, 6 rəqəmli təsdiq kodu göndərildi."
+            });
+        }
+
+        [EnableRateLimiting("AuthPolicy")]
+        [HttpPost("reset-password")]
+        public async Task<IActionResult> ResetPassword([FromBody] ResetPasswordDto dto)
+        {
+            if (!ModelState.IsValid)
+                return BadRequest(new { succeeded = false, message = "Bütün xanaları düzgün doldurun." });
+
+            var cleanEmail = dto.Email.Trim().ToLowerInvariant();
+            var user = await _userManager.FindByEmailAsync(cleanEmail);
+            if (user == null ||
+                string.IsNullOrEmpty(user.PasswordResetCode) ||
+                user.PasswordResetCodeExpiresAt == null ||
+                user.PasswordResetCodeExpiresAt < DateTime.UtcNow ||
+                !CryptographicOperations.FixedTimeEquals(
+                    Encoding.UTF8.GetBytes(user.PasswordResetCode),
+                    Encoding.UTF8.GetBytes(dto.Code.Trim())))
+            {
+                return BadRequest(new { succeeded = false, message = "Təsdiq kodu yanlışdır və ya müddəti bitib." });
+            }
+
+            var resetToken = await _userManager.GeneratePasswordResetTokenAsync(user);
+            var result = await _userManager.ResetPasswordAsync(user, resetToken, dto.NewPassword);
+            if (!result.Succeeded)
+            {
+                var err = string.Join(" ", result.Errors.Select(e => e.Description));
+                return BadRequest(new { succeeded = false, message = err });
+            }
+
+            user.PasswordResetCode = null;
+            user.PasswordResetCodeExpiresAt = null;
+            await _userManager.UpdateAsync(user);
+
+            return Ok(new { succeeded = true, message = "Şifrəniz uğurla yeniləndi! İndi yeni şifrə ilə daxil ola bilərsiniz." });
         }
 
         private static string SanitizeInput(string? input)

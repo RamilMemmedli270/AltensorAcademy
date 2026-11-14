@@ -12,6 +12,7 @@ namespace AltensorAcademy.BLL
             services.AddScoped<ITeacherService, TeacherService>();
             services.AddScoped<ICourseApplicationService, CourseApplicationService>();
             services.AddScoped<IAdminService, AdminService>();
+            services.AddScoped<IEmailService, EmailService>();
 
             return services;
         }
