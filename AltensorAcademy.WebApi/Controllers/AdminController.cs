@@ -1,8 +1,12 @@
 using AltensorAcademy.BLL.DTOs;
 using AltensorAcademy.BLL.Services.Interfaces;
+using AltensorAcademy.DAL.Data;
+using AltensorAcademy.DAL.Entities;
 using AltensorAcademy.DAL.Enums;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using System.Text.RegularExpressions;
 
 namespace AltensorAcademy.WebApi.Controllers
 {
@@ -15,6 +19,7 @@ namespace AltensorAcademy.WebApi.Controllers
         private readonly ICourseApplicationService _applicationService;
         private readonly ICourseService _courseService;
         private readonly ITeacherService _teacherService;
+        private readonly AppDbContext _dbContext;
         private readonly IWebHostEnvironment _env;
 
         public AdminController(
@@ -22,12 +27,14 @@ namespace AltensorAcademy.WebApi.Controllers
             ICourseApplicationService applicationService,
             ICourseService courseService,
             ITeacherService teacherService,
+            AppDbContext dbContext,
             IWebHostEnvironment env)
         {
             _adminService = adminService;
             _applicationService = applicationService;
             _courseService = courseService;
             _teacherService = teacherService;
+            _dbContext = dbContext;
             _env = env;
         }
 
@@ -142,6 +149,72 @@ namespace AltensorAcademy.WebApi.Controllers
             var (succeeded, message) = await _adminService.DeleteUserAsync(id, cancellationToken);
             if (!succeeded) return BadRequest(new { succeeded = false, message });
             return Ok(new { succeeded = true, message });
+        }
+
+        // 6. İxtisas Sahələrini (Parametrik) İdarə Etmək
+        [HttpGet("specialties")]
+        public async Task<IActionResult> GetSpecialties(CancellationToken cancellationToken)
+        {
+            var list = await _dbContext.Specialties
+                .Where(s => !s.IsDeleted)
+                .OrderBy(s => s.Name)
+                .Select(s => new { s.Id, s.Name, s.CreatedAt })
+                .ToListAsync(cancellationToken);
+
+            return Ok(list);
+        }
+
+        [HttpPost("specialties")]
+        public async Task<IActionResult> CreateSpecialty([FromBody] SpecialtyCreateRequest dto, CancellationToken cancellationToken)
+        {
+            var cleanName = Regex.Replace(dto?.Name ?? string.Empty, "<.*?>", string.Empty).Trim();
+            if (string.IsNullOrWhiteSpace(cleanName) || cleanName.Length > 150)
+                return BadRequest(new { succeeded = false, message = "İxtisas sahəsinin adını düzgün daxil edin (maks. 150 simvol)." });
+
+            var normalized = cleanName.ToLowerInvariant();
+            var existing = await _dbContext.Specialties
+                .FirstOrDefaultAsync(s => s.Name.ToLower() == normalized, cancellationToken);
+
+            if (existing != null)
+            {
+                if (!existing.IsDeleted)
+                    return BadRequest(new { succeeded = false, message = "Bu ixtisas sahəsi artıq mövcuddur." });
+
+                existing.IsDeleted = false;
+                existing.Name = cleanName;
+                await _dbContext.SaveChangesAsync(cancellationToken);
+                return Ok(new { succeeded = true, message = "İxtisas sahəsi bərpa edildi.", specialty = new { existing.Id, existing.Name, existing.CreatedAt } });
+            }
+
+            var specialty = new Specialty
+            {
+                Name = cleanName,
+                IsDeleted = false,
+                CreatedAt = DateTime.UtcNow
+            };
+
+            await _dbContext.Specialties.AddAsync(specialty, cancellationToken);
+            await _dbContext.SaveChangesAsync(cancellationToken);
+
+            return Ok(new { succeeded = true, message = "İxtisas sahəsi əlavə edildi.", specialty = new { specialty.Id, specialty.Name, specialty.CreatedAt } });
+        }
+
+        [HttpDelete("specialties/{id:int}")]
+        public async Task<IActionResult> DeleteSpecialty(int id, CancellationToken cancellationToken)
+        {
+            var specialty = await _dbContext.Specialties.FirstOrDefaultAsync(s => s.Id == id && !s.IsDeleted, cancellationToken);
+            if (specialty == null)
+                return NotFound(new { succeeded = false, message = "İxtisas sahəsi tapılmadı." });
+
+            specialty.IsDeleted = true;
+            await _dbContext.SaveChangesAsync(cancellationToken);
+
+            return Ok(new { succeeded = true, message = "İxtisas sahəsi silindi." });
+        }
+
+        public class SpecialtyCreateRequest
+        {
+            public string Name { get; set; } = string.Empty;
         }
     }
 }

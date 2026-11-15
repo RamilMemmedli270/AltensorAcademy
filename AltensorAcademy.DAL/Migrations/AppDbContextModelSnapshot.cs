@@ -208,6 +208,32 @@ namespace AltensorAcademy.DAL.Migrations
                     b.ToTable("CourseApplications");
                 });
 
+            modelBuilder.Entity("AltensorAcademy.DAL.Entities.Specialty", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("IsDeleted");
+
+                    b.ToTable("Specialties");
+                });
+
             modelBuilder.Entity("AltensorAcademy.DAL.Entities.Teacher", b =>
                 {
                     b.Property<int>("Id")

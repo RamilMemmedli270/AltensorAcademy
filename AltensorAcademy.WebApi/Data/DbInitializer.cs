@@ -148,8 +148,8 @@ namespace AltensorAcademy.WebApi.Data
                     new()
                     {
                         FullName = "Əli Cabbarov",
-                        Specialty = "Full-stack Proqramlaşdırma (AI ilə)",
-                        Bio = "Müasir veb arxitekturaları, Backend/Frontend sistemlərinin qurulması və süni intellekt alətlərinin tətbiqi üzrə praktiki tədris və mentorluq.",
+                        Specialty = "Data Science",
+                        Bio = "Böyük həcmli məlumatların emalı, maşın öyrənməsi (Machine Learning) modellərinin qurulması və süni intellekt əsaslı proqnozlaşdırma həlləri üzrə təlimçi.",
                         ImagePath = "assets/images/teachers/ali-cabbarov.jpg",
                         IsDeleted = false,
                         CreatedAt = DateTime.UtcNow
@@ -157,8 +157,8 @@ namespace AltensorAcademy.WebApi.Data
                     new()
                     {
                         FullName = "Ramil Məmmədli",
-                        Specialty = "Full-stack Proqramlaşdırma (AI ilə)",
-                        Bio = "ASP.NET Core, N-Tier arxitektura, SQL Server və AI əsaslı tam funksional veb tətbiqlərin sıfırdan hazırlanması üzrə təlimçi.",
+                        Specialty = "Web for Kids",
+                        Bio = "Məktəblilər üçün alqoritmik düşüncənin inkişafı, veb texnologiyaların əsasları və öz ilk interaktiv veb layihələrini sıfırdan hazırlamaq üzrə təlimçi.",
                         ImagePath = "assets/images/teachers/ramil-memmedli.jpg",
                         IsDeleted = false,
                         CreatedAt = DateTime.UtcNow
@@ -166,6 +166,41 @@ namespace AltensorAcademy.WebApi.Data
                 };
 
                 await context.Teachers.AddRangeAsync(initialTeachers);
+                await context.SaveChangesAsync();
+            }
+            else
+            {
+                var ali = await context.Teachers.FirstOrDefaultAsync(t => t.FullName == "Əli Cabbarov" && !t.IsDeleted);
+                if (ali != null && ali.Specialty == "Full-stack Proqramlaşdırma (AI ilə)")
+                {
+                    ali.Specialty = "Data Science";
+                    ali.Bio = "Böyük həcmli məlumatların emalı, maşın öyrənməsi (Machine Learning) modellərinin qurulması və süni intellekt əsaslı proqnozlaşdırma həlləri üzrə təlimçi.";
+                }
+
+                var ramil = await context.Teachers.FirstOrDefaultAsync(t => t.FullName == "Ramil Məmmədli" && !t.IsDeleted);
+                if (ramil != null && ramil.Specialty == "Full-stack Proqramlaşdırma (AI ilə)")
+                {
+                    ramil.Specialty = "Web for Kids";
+                    ramil.Bio = "Məktəblilər üçün alqoritmik düşüncənin inkişafı, veb texnologiyaların əsasları və öz ilk interaktiv veb layihələrini sıfırdan hazırlamaq üzrə təlimçi.";
+                }
+
+                await context.SaveChangesAsync();
+            }
+
+            // 5. Seed Initial Specialties if none exist
+            if (!await context.Specialties.AnyAsync())
+            {
+                var defaultSpecialties = new List<Specialty>
+                {
+                    new() { Name = "Full-stack Proqramlaşdırma (AI ilə)", CreatedAt = DateTime.UtcNow },
+                    new() { Name = "Mobil Proqramlaşdırma", CreatedAt = DateTime.UtcNow },
+                    new() { Name = "Data Science", CreatedAt = DateTime.UtcNow },
+                    new() { Name = "Data Analitika", CreatedAt = DateTime.UtcNow },
+                    new() { Name = "Web for Kids", CreatedAt = DateTime.UtcNow },
+                    new() { Name = "IT Biznes Analitika", CreatedAt = DateTime.UtcNow }
+                };
+
+                await context.Specialties.AddRangeAsync(defaultSpecialties);
                 await context.SaveChangesAsync();
             }
         }
