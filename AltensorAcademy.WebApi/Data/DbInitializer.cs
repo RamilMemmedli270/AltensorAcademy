@@ -167,7 +167,7 @@ namespace AltensorAcademy.WebApi.Data
                     {
                         FullName = "Hüseyn Həsənli",
                         Specialty = "Full-stack Proqramlaşdırma (AI ilə)",
-                        Bio = "Müasir veb arxitekturaları, Backend/Frontend sistemlərinin qurulması və süni intellekt alətləri ilə real layihələrin hazırlanması üzrə təlimçi.",
+                        Bio = "IT sahəsində 10+ illik təcrübəyə malik Full-stack proqramçı (7 il C#/.NET Core API, 3 il Java/Spring Boot). MSSQL, Oracle və PostgreSQL verilənlər bazaları üzrə real layihə təcrübəsini tələbələrə praktiki şəkildə öyrədir.",
                         ImagePath = "assets/images/teachers/huseyn-hesenli.jpg",
                         IsDeleted = false,
                         CreatedAt = DateTime.UtcNow
@@ -193,17 +193,23 @@ namespace AltensorAcademy.WebApi.Data
                     ramil.Bio = "Məktəblilər üçün alqoritmik düşüncənin inkişafı, veb texnologiyaların əsasları və öz ilk interaktiv veb layihələrini sıfırdan hazırlamaq üzrə təlimçi.";
                 }
 
-                if (!await context.Teachers.AnyAsync(t => t.FullName == "Hüseyn Həsənli" && !t.IsDeleted))
+                var huseyn = await context.Teachers.FirstOrDefaultAsync(t => t.FullName == "Hüseyn Həsənli" && !t.IsDeleted);
+                const string huseynBio = "IT sahəsində 10+ illik təcrübəyə malik Full-stack proqramçı (7 il C#/.NET Core API, 3 il Java/Spring Boot). MSSQL, Oracle və PostgreSQL verilənlər bazaları üzrə real layihə təcrübəsini tələbələrə praktiki şəkildə öyrədir.";
+                if (huseyn == null)
                 {
                     await context.Teachers.AddAsync(new Teacher
                     {
                         FullName = "Hüseyn Həsənli",
                         Specialty = "Full-stack Proqramlaşdırma (AI ilə)",
-                        Bio = "Müasir veb arxitekturaları, Backend/Frontend sistemlərinin qurulması və süni intellekt alətləri ilə real layihələrin hazırlanması üzrə təlimçi.",
+                        Bio = huseynBio,
                         ImagePath = "assets/images/teachers/huseyn-hesenli.jpg",
                         IsDeleted = false,
                         CreatedAt = DateTime.UtcNow
                     });
+                }
+                else
+                {
+                    huseyn.Bio = huseynBio;
                 }
 
                 await context.SaveChangesAsync();
