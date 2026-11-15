@@ -148,8 +148,8 @@ namespace AltensorAcademy.WebApi.Data
                     new()
                     {
                         FullName = "Əli Cabbarov",
-                        Specialty = "Data Science",
-                        Bio = "Böyük həcmli məlumatların emalı, maşın öyrənməsi (Machine Learning) modellərinin qurulması və süni intellekt əsaslı proqnozlaşdırma həlləri üzrə təlimçi.",
+                        Specialty = "Data Analitika",
+                        Bio = "Məlumatların toplanması, təmizlənməsi, vizuallaşdırılması və biznes qərarlarının qəbulu üçün analitik hesabatların hazırlanması üzrə təlimçi.",
                         ImagePath = "assets/images/teachers/ali-cabbarov.jpg",
                         IsDeleted = false,
                         CreatedAt = DateTime.UtcNow
@@ -180,10 +180,10 @@ namespace AltensorAcademy.WebApi.Data
             else
             {
                 var ali = await context.Teachers.FirstOrDefaultAsync(t => t.FullName == "Əli Cabbarov" && !t.IsDeleted);
-                if (ali != null && ali.Specialty == "Full-stack Proqramlaşdırma (AI ilə)")
+                if (ali != null && (ali.Specialty == "Full-stack Proqramlaşdırma (AI ilə)" || ali.Specialty == "Data Science"))
                 {
-                    ali.Specialty = "Data Science";
-                    ali.Bio = "Böyük həcmli məlumatların emalı, maşın öyrənməsi (Machine Learning) modellərinin qurulması və süni intellekt əsaslı proqnozlaşdırma həlləri üzrə təlimçi.";
+                    ali.Specialty = "Data Analitika";
+                    ali.Bio = "Məlumatların toplanması, təmizlənməsi, vizuallaşdırılması və biznes qərarlarının qəbulu üçün analitik hesabatların hazırlanması üzrə təlimçi.";
                 }
 
                 var ramil = await context.Teachers.FirstOrDefaultAsync(t => t.FullName == "Ramil Məmmədli" && !t.IsDeleted);
