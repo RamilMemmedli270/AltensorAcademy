@@ -162,6 +162,15 @@ namespace AltensorAcademy.WebApi.Data
                         ImagePath = "assets/images/teachers/ramil-memmedli.jpg",
                         IsDeleted = false,
                         CreatedAt = DateTime.UtcNow
+                    },
+                    new()
+                    {
+                        FullName = "Hüseyn Həsənli",
+                        Specialty = "Full-stack Proqramlaşdırma (AI ilə)",
+                        Bio = "Müasir veb arxitekturaları, Backend/Frontend sistemlərinin qurulması və süni intellekt alətləri ilə real layihələrin hazırlanması üzrə təlimçi.",
+                        ImagePath = "assets/images/teachers/huseyn-hesenli.jpg",
+                        IsDeleted = false,
+                        CreatedAt = DateTime.UtcNow
                     }
                 };
 
@@ -182,6 +191,19 @@ namespace AltensorAcademy.WebApi.Data
                 {
                     ramil.Specialty = "Web for Kids";
                     ramil.Bio = "Məktəblilər üçün alqoritmik düşüncənin inkişafı, veb texnologiyaların əsasları və öz ilk interaktiv veb layihələrini sıfırdan hazırlamaq üzrə təlimçi.";
+                }
+
+                if (!await context.Teachers.AnyAsync(t => t.FullName == "Hüseyn Həsənli" && !t.IsDeleted))
+                {
+                    await context.Teachers.AddAsync(new Teacher
+                    {
+                        FullName = "Hüseyn Həsənli",
+                        Specialty = "Full-stack Proqramlaşdırma (AI ilə)",
+                        Bio = "Müasir veb arxitekturaları, Backend/Frontend sistemlərinin qurulması və süni intellekt alətləri ilə real layihələrin hazırlanması üzrə təlimçi.",
+                        ImagePath = "assets/images/teachers/huseyn-hesenli.jpg",
+                        IsDeleted = false,
+                        CreatedAt = DateTime.UtcNow
+                    });
                 }
 
                 await context.SaveChangesAsync();
