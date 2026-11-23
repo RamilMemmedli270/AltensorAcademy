@@ -14,6 +14,7 @@ namespace AltensorAcademy.DAL.Data
         public DbSet<CourseApplication> CourseApplications { get; set; }
         public DbSet<Teacher> Teachers { get; set; }
         public DbSet<Specialty> Specialties { get; set; }
+        public DbSet<PageVisit> PageVisits { get; set; }
 
         protected override void OnModelCreating(ModelBuilder builder)
         {
@@ -68,6 +69,19 @@ namespace AltensorAcademy.DAL.Data
             {
                 entity.Property(s => s.Name).IsRequired().HasMaxLength(150);
                 entity.HasIndex(s => s.IsDeleted);
+            });
+
+            builder.Entity<PageVisit>(entity =>
+            {
+                entity.Property(v => v.Path).IsRequired().HasMaxLength(300);
+                entity.Property(v => v.PageTitle).HasMaxLength(200);
+                entity.Property(v => v.VisitorId).IsRequired().HasMaxLength(64);
+                entity.Property(v => v.CourseName).HasMaxLength(200);
+                entity.Property(v => v.Referrer).HasMaxLength(500);
+                entity.Property(v => v.UserAgent).HasMaxLength(400);
+                entity.HasIndex(v => v.CreatedAtUtc);
+                entity.HasIndex(v => v.Path);
+                entity.HasIndex(v => v.VisitorId);
             });
         }
     }

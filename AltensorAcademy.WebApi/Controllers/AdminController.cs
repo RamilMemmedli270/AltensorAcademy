@@ -216,5 +216,139 @@ namespace AltensorAcademy.WebApi.Controllers
         {
             public string Name { get; set; } = string.Empty;
         }
+
+        // 6. Sayt Trafiki və Statistika
+        [HttpGet("traffic")]
+        public async Task<IActionResult> GetTrafficStats(CancellationToken cancellationToken)
+        {
+            // Baku time = UTC+4
+            var bakuOffset = TimeSpan.FromHours(4);
+            var nowUtc = DateTime.UtcNow;
+            var nowBaku = nowUtc + bakuOffset;
+            var todayStartUtc = nowBaku.Date - bakuOffset;
+            var weekStartUtc = nowBaku.Date.AddDays(-6) - bakuOffset;
+            var monthStartUtc = nowBaku.Date.AddDays(-29) - bakuOffset;
+            var seriesStartUtc = nowBaku.Date.AddDays(-13) - bakuOffset;
+
+            var allVisits = await _dbContext.PageVisits
+                .AsNoTracking()
+                .Where(v => v.CreatedAtUtc >= monthStartUtc)
+                .Select(v => new
+                {
+                    v.Path,
+                    v.PageTitle,
+                    v.VisitorId,
+                    v.CourseId,
+                    v.CourseName,
+                    v.Referrer,
+                    v.CreatedAtUtc
+                })
+                .ToListAsync(cancellationToken);
+
+            var totalViews = await _dbContext.PageVisits.CountAsync(cancellationToken);
+            var totalVisitors = await _dbContext.PageVisits
+                .Select(v => v.VisitorId)
+                .Distinct()
+                .CountAsync(cancellationToken);
+
+            var todayList = allVisits.Where(v => v.CreatedAtUtc >= todayStartUtc).ToList();
+            var weekList = allVisits.Where(v => v.CreatedAtUtc >= weekStartUtc).ToList();
+
+            var topPages = allVisits
+                .GroupBy(v => v.Path)
+                .Select(g => new
+                {
+                    path = g.Key,
+                    pageTitle = g.Select(x => x.PageTitle).FirstOrDefault(t => !string.IsNullOrWhiteSpace(t)) ?? g.Key,
+                    views = g.Count(),
+                    uniqueVisitors = g.Select(x => x.VisitorId).Distinct().Count()
+                })
+                .OrderByDescending(x => x.views)
+                .Take(10)
+                .ToList();
+
+            var courseIds = allVisits
+                .Where(v => v.CourseId.HasValue)
+                .Select(v => v.CourseId!.Value)
+                .Distinct()
+                .ToList();
+
+            var courseNameMap = courseIds.Count > 0
+                ? await _dbContext.Courses
+                    .AsNoTracking()
+                    .Where(c => courseIds.Contains(c.Id))
+                    .ToDictionaryAsync(c => c.Id, c => c.Name, cancellationToken)
+                : new Dictionary<int, string>();
+
+            var topCourses = allVisits
+                .Where(v => v.CourseId.HasValue || !string.IsNullOrWhiteSpace(v.CourseName))
+                .GroupBy(v => new
+                {
+                    v.CourseId,
+                    Name = !string.IsNullOrWhiteSpace(v.CourseName)
+                        ? v.CourseName!
+                        : (v.CourseId.HasValue && courseNameMap.TryGetValue(v.CourseId.Value, out var cn) ? cn : $"Kurs #{v.CourseId}")
+                })
+                .Select(g => new
+                {
+                    courseId = g.Key.CourseId,
+                    courseName = g.Key.Name,
+                    views = g.Count(),
+                    uniqueVisitors = g.Select(x => x.VisitorId).Distinct().Count()
+                })
+                .OrderByDescending(x => x.views)
+                .Take(10)
+                .ToList();
+
+            var dailyLookup = allVisits
+                .Where(v => v.CreatedAtUtc >= seriesStartUtc)
+                .GroupBy(v => (v.CreatedAtUtc + bakuOffset).Date)
+                .ToDictionary(
+                    g => g.Key,
+                    g => new
+                    {
+                        views = g.Count(),
+                        visitors = g.Select(x => x.VisitorId).Distinct().Count()
+                    });
+
+            var dailySeries = Enumerable.Range(0, 14)
+                .Select(i => nowBaku.Date.AddDays(-13 + i))
+                .Select(day => new
+                {
+                    date = day.ToString("dd.MM"),
+                    views = dailyLookup.TryGetValue(day, out var d) ? d.views : 0,
+                    visitors = dailyLookup.TryGetValue(day, out var d2) ? d2.visitors : 0
+                })
+                .ToList();
+
+            var recentVisits = allVisits
+                .OrderByDescending(v => v.CreatedAtUtc)
+                .Take(20)
+                .Select(v => new
+                {
+                    path = v.Path,
+                    pageTitle = v.PageTitle ?? v.Path,
+                    courseName = v.CourseName,
+                    referrer = v.Referrer,
+                    timeBaku = (v.CreatedAtUtc + bakuOffset).ToString("dd.MM.yyyy HH:mm")
+                })
+                .ToList();
+
+            return Ok(new
+            {
+                todayViews = todayList.Count,
+                todayVisitors = todayList.Select(v => v.VisitorId).Distinct().Count(),
+                weekViews = weekList.Count,
+                weekVisitors = weekList.Select(v => v.VisitorId).Distinct().Count(),
+                monthViews = allVisits.Count,
+                monthVisitors = allVisits.Select(v => v.VisitorId).Distinct().Count(),
+                totalViews,
+                totalVisitors,
+                topPages,
+                topCourses,
+                dailySeries,
+                recentVisits
+            });
+        }
     }
 }
