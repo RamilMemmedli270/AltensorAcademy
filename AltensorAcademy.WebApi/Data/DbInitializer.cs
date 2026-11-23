@@ -212,6 +212,25 @@ namespace AltensorAcademy.WebApi.Data
                     huseyn.Bio = huseynBio;
                 }
 
+                var revan = await context.Teachers.FirstOrDefaultAsync(t => t.FullName == "Rəvan Umudov" && !t.IsDeleted);
+                const string revanBio = "Full-stack proqramlaşdırma (C#, ASP.NET Core, React, JavaScript) üzrə 2 illik təcrübəyə malik mütəxəssis. PostgreSQL və MSSQL verilənlər bazaları daxil olmaqla, sıfırdan tətbiq hazırlanmasını tələbələrə praktiki olaraq öyrədir.";
+                if (revan == null)
+                {
+                    await context.Teachers.AddAsync(new Teacher
+                    {
+                        FullName = "Rəvan Umudov",
+                        Specialty = "Full-stack Proqramlaşdırma (AI ilə)",
+                        Bio = revanBio,
+                        ImagePath = "assets/images/teachers/revan-umudov.jpg",
+                        IsDeleted = false,
+                        CreatedAt = DateTime.UtcNow
+                    });
+                }
+                else if (string.IsNullOrWhiteSpace(revan.ImagePath) || revan.ImagePath.StartsWith("/uploads/"))
+                {
+                    revan.ImagePath = "assets/images/teachers/revan-umudov.jpg";
+                }
+
                 await context.SaveChangesAsync();
             }
 
